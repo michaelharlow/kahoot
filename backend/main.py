@@ -1,11 +1,15 @@
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from typing import Dict, List, Optional
 import random
 import string
 import json
 from datetime import datetime
+from pathlib import Path
+import os
 
 app = FastAPI()
 
@@ -22,9 +26,10 @@ app.add_middleware(
 class Question(BaseModel):
     id: int
     text: str
-    option_a: str
-    option_b: str
-    correct_answer: str  # "A" or "B"
+    option_a: str  # Always "Trump"
+    option_b: str  # Always "Hitler"
+    option_c: str  # Always "Kanye"
+    correct_answer: str  # "A", "B", or "C"
 
 class Quiz(BaseModel):
     title: str
@@ -37,9 +42,10 @@ class QuizSession:
         self.participants: Dict[str, WebSocket] = {}  # user_id: websocket
         self.host_ws: Optional[WebSocket] = None
         self.current_question_index = -1
-        self.votes: Dict[str, str] = {}  # user_id: answer ("A" or "B")
+        self.votes: Dict[str, str] = {}  # user_id: answer ("A", "B", or "C")
         self.is_active = True
         self.question_start_time: Optional[datetime] = None
+        self.voting_locked = False  # New flag to disable voting
 
 # Store active quiz sessions
 sessions: Dict[str, QuizSession] = {}  # code: QuizSession
@@ -52,9 +58,9 @@ def generate_code() -> str:
             return code
 
 # REST API endpoints
-@app.get("/")
-async def root():
-    return {"message": "Quiz App API"}
+# @app.get("/")
+# async def root():
+#     return {"message": "Quiz App API"}
 
 @app.post("/quiz/create")
 async def create_quiz(quiz: Quiz):
@@ -110,6 +116,7 @@ async def host_websocket(websocket: WebSocket, code: str):
                     session.current_question_index = question_index
                     session.votes.clear()
                     session.question_start_time = datetime.now()
+                    session.voting_locked = False  # Unlock voting for new question
                     
                     question = session.quiz.questions[question_index]
                     
@@ -131,9 +138,20 @@ async def host_websocket(websocket: WebSocket, code: str):
                             "index": question_index,
                             "text": question.text,
                             "option_a": question.option_a,
-                            "option_b": question.option_b
+                            "option_b": question.option_b,
+                            "option_c": question.option_c
                         }
                     })
+            
+            elif data["type"] == "lock_votes":
+                # Lock voting when revealing answer
+                session.voting_locked = True
+                # Notify all participants that voting is locked
+                for participant_ws in session.participants.values():
+                    try:
+                        await participant_ws.send_json({"type": "voting_locked"})
+                    except:
+                        pass
             
             elif data["type"] == "end_quiz":
                 session.is_active = False
@@ -187,8 +205,8 @@ async def participant_websocket(websocket: WebSocket, code: str):
             data = await websocket.receive_json()
             
             if data["type"] == "vote":
-                answer = data.get("answer")  # "A" or "B"
-                if answer in ["A", "B"] and session.current_question_index >= 0:
+                answer = data.get("answer")  # "A", "B", or "C"
+                if answer in ["A", "B", "C"] and session.current_question_index >= 0 and not session.voting_locked:
                     session.votes[participant_id] = answer
                     
                     # Send vote confirmation
@@ -199,15 +217,22 @@ async def participant_websocket(websocket: WebSocket, code: str):
                     
                     # Send updated vote counts to host
                     if session.host_ws:
-                        vote_counts = {"A": 0, "B": 0}
+                        vote_counts = {"A": 0, "B": 0, "C": 0}
                         for vote in session.votes.values():
-                            vote_counts[vote] += 1
+                            if vote in vote_counts:
+                                vote_counts[vote] += 1
                         
                         await session.host_ws.send_json({
                             "type": "vote_update",
                             "votes": vote_counts,
                             "total_participants": len(session.participants)
                         })
+                elif session.voting_locked:
+                    # Send message that voting is locked
+                    await websocket.send_json({
+                        "type": "voting_locked",
+                        "message": "Voting is closed for this question"
+                    })
     
     except WebSocketDisconnect:
         pass
@@ -226,6 +251,53 @@ async def participant_websocket(websocket: WebSocket, code: str):
             except:
                 pass
 
+# Serve React static files
+# Check if the built frontend exists
+static_path = Path(__file__).parent.parent / "frontend" / "dist"
+
+if static_path.exists():
+    # Mount static assets (CSS, JS, images, etc.)
+    app.mount("/assets", StaticFiles(directory=str(static_path / "assets")), name="assets")
+    
+    # Serve static files from root of dist (like images from public folder)
+    @app.get("/ye-face.png")
+    async def serve_kanye_image():
+        """Serve the Kanye image"""
+        image_path = static_path / "ye-face.png"
+        if image_path.exists():
+            return FileResponse(str(image_path))
+        raise HTTPException(status_code=404)
+    
+    @app.get("/trump-face.png")
+    async def serve_trump_image():
+        """Serve the Trump image"""
+        image_path = static_path / "trump-face.png"
+        if image_path.exists():
+            return FileResponse(str(image_path))
+        raise HTTPException(status_code=404)
+
+    @app.get("/hitler-face.png")
+    async def serve_hitler_image():
+        """Serve the Hitler image"""
+        image_path = static_path / "hitler-face.png"
+        if image_path.exists():
+            return FileResponse(str(image_path))
+        raise HTTPException(status_code=404)
+
+    @app.get("/{full_path:path}")
+    async def serve_react_app(full_path: str):
+        """Serve the React app for all non-API/WebSocket routes"""
+        # Don't serve React app for API or WebSocket routes
+        if full_path.startswith("api/") or full_path.startswith("ws/") or full_path.startswith("quiz/"):
+            raise HTTPException(status_code=404)
+        
+        # Serve index.html for all other routes (React Router handles client-side routing)
+        index_file = static_path / "index.html"
+        if index_file.exists():
+            return FileResponse(str(index_file))
+        raise HTTPException(status_code=404)
+
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    port = int(os.getenv("PORT", 8000))
+    uvicorn.run(app, host="0.0.0.0", port=port)

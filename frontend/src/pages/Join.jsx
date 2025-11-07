@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+// Use relative URLs in production, localhost in development
+const API_URL = import.meta.env.PROD ? '' : (import.meta.env.VITE_API_URL || 'http://localhost:8000');
 
 function Join() {
   const navigate = useNavigate();
@@ -33,15 +34,15 @@ function Join() {
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl shadow-2xl p-8 max-w-md w-full">
+      <div className="max-w-md w-full">
         <h1 className="text-4xl font-bold text-center mb-6 text-primary">
-          Join Quiz
+          😈😈😈😈
         </h1>
         
         <form onSubmit={handleJoin}>
           <div className="mb-6">
             <label className="block text-gray-700 font-semibold mb-2">
-              Enter Quiz Code
+              Enter Code
             </label>
             <input
               type="text"
@@ -66,13 +67,6 @@ function Join() {
             Join
           </button>
         </form>
-
-        <button
-          onClick={() => navigate('/')}
-          className="w-full mt-4 text-gray-600 hover:text-gray-800 font-semibold"
-        >
-          ← Back to Home
-        </button>
       </div>
     </div>
   );

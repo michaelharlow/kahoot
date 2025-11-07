@@ -132,59 +132,58 @@ The frontend will run on `http://localhost:3000`
 
 ## Deployment to Render
 
-### Using Render Blueprint (Recommended)
+This app is configured for **single-service deployment** on Render's free tier. The FastAPI backend builds and serves the React frontend as static files.
+
+### Deploy Using Render Blueprint (Recommended)
 
 1. Push your code to GitHub
 2. Go to [Render Dashboard](https://dashboard.render.com/)
 3. Click "New" → "Blueprint"
 4. Connect your repository
-5. Render will automatically detect the `render.yaml` and deploy both services
+5. Render will automatically detect the `render.yaml` and deploy the single service
 
-### Manual Deployment
+The build process will:
+- Install Python dependencies
+- Build the React frontend
+- FastAPI serves both the API and the built frontend
 
-#### Backend Service
+### Manual Deployment (Alternative)
 
-1. Create a new Web Service
-2. Connect your repository
-3. Settings:
-   - **Build Command**: `pip install -r requirements.txt`
-   - **Start Command**: `uvicorn main:app --host 0.0.0.0 --port $PORT`
-   - **Root Directory**: `backend`
-   - **Environment**: Python 3.11
+1. Create a new **Web Service** on Render
+2. Connect your GitHub repository
+3. Configure the service:
+   - **Name**: `kahoot-quiz-app`
+   - **Environment**: `Python 3`
+   - **Build Command**: 
+     ```bash
+     cd backend && pip install -r requirements.txt && cd ../frontend && npm install && npm run build
+     ```
+   - **Start Command**: 
+     ```bash
+     cd backend && python main.py
+     ```
+   - **Plan**: Free
 
-#### Frontend Service
+That's it! Your app will be available at `https://your-app-name.onrender.com`
 
-1. Create a new Static Site
-2. Connect your repository
-3. Settings:
-   - **Build Command**: `npm install && npm run build`
-   - **Publish Directory**: `dist`
-   - **Root Directory**: `frontend`
-4. Add environment variables:
-   - `VITE_API_URL`: Your backend service URL (e.g., `https://quiz-app-backend.onrender.com`)
-   - `VITE_WS_URL`: Your backend WebSocket URL (replace `https` with `wss`)
+### How It Works
 
-### Important Notes for Production
-
-1. Update CORS settings in `backend/main.py`:
-```python
-allow_origins=["https://your-frontend-domain.com"]
-```
-
-2. Update WebSocket URL format in frontend environment variables:
-   - HTTP API: `https://your-backend.onrender.com`
-   - WebSocket: `wss://your-backend.onrender.com`
+- The frontend is built into static files during deployment
+- FastAPI serves the static files from `/frontend/dist`
+- API endpoints (`/quiz/*`, `/ws/*`) are handled by FastAPI
+- All other routes serve the React app (for client-side routing)
+- WebSockets work automatically with the same domain
 
 ## Environment Variables
 
-### Frontend (.env.local)
+### Frontend (.env.local) - Development Only
 
 ```env
 VITE_API_URL=http://localhost:8000       # Backend API URL
 VITE_WS_URL=ws://localhost:8000          # WebSocket URL
 ```
 
-For production, use your deployed backend URLs with `https` and `wss` protocols.
+**Note**: No environment variables needed for production! The app automatically uses relative URLs when built.
 
 ## API Endpoints
 
@@ -218,6 +217,7 @@ For production, use your deployed backend URLs with `https` and `wss` protocols.
 ## Troubleshooting
 
 ### Backend won't start
+### Backend won't start
 - Ensure Python 3.11+ is installed
 - Check that all dependencies are installed: `pip install -r requirements.txt`
 - Verify port 8000 is not in use
@@ -229,15 +229,25 @@ For production, use your deployed backend URLs with `https` and `wss` protocols.
 
 ### WebSocket connection issues
 - Verify backend is running
-- Check that WebSocket URL is correct in frontend environment variables
-- In production, ensure you're using `wss://` not `ws://`
-- Check CORS settings in backend
+- In development, ensure you're using `ws://localhost:8000`
+- In production on Render, WebSockets work automatically with the same domain
+- Check browser console for connection errors
 
 ### Deployment issues on Render
 - Ensure `render.yaml` is in the root directory
-- Check build logs for errors
-- Verify environment variables are set correctly
-- For WebSocket issues, ensure backend URL uses `wss://` protocol
+- Check build logs in Render dashboard for errors
+- Make sure both `backend/` and `frontend/` directories exist
+- Build process should complete without errors:
+  - Python dependencies install
+  - Node.js dependencies install
+  - Frontend builds successfully
+- If build fails, check Node.js and Python versions
+- WebSockets work automatically - no special configuration needed!
+
+### Static files not served in production
+- Make sure `frontend/dist` folder exists after build
+- Check that `backend/main.py` includes the static file serving code
+- Verify the path to static files is correct
 
 ## Future Enhancements
 

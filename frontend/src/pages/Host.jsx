@@ -1,87 +1,94 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import Confetti from '../components/Confetti';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-const WS_URL = import.meta.env.VITE_WS_URL || 'ws://localhost:8000';
+// Use relative URLs in production, localhost in development
+const API_URL = import.meta.env.PROD ? '' : (import.meta.env.VITE_API_URL || 'http://localhost:8000');
+const WS_URL = import.meta.env.PROD 
+  ? `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}`
+  : (import.meta.env.VITE_WS_URL || 'ws://localhost:8000');
 
 function Host() {
   const navigate = useNavigate();
-  const [step, setStep] = useState('setup'); // setup, waiting, question, results
-  const [quizTitle, setQuizTitle] = useState('My Quiz');
-  const [questions, setQuestions] = useState([
-    { id: 1, text: '', option_a: '', option_b: '', correct_answer: 'A' }
+  const [step, setStep] = useState('waiting'); // waiting, question, reveal
+  const quizTitle = 'Quick Quiz';
+  
+  // Hardcoded questions - answers are always Trump, Hitler, Kanye
+  const [questions] = useState([
+    { 
+      id: 0, 
+      text: '"You wouldn’t believe how bad these foreigners are. These aren’t people. These are animals"',
+      correct_answer: 'A' 
+    },
+    { 
+      id: 1, 
+      text: '"The ultimate goal must definitely be the removal of the foreigners altogether"',
+      correct_answer: 'B' 
+    },
+    { 
+      id: 2, 
+      text: '"We must care for the purity of [our] own blood by eliminating foreigners"',
+      correct_answer: 'B' 
+    },
+    {
+        id: 3,
+        text: '" By defending myself against the foreigner, I am fighting for god"',
+        correct_answer: 'B'
+    },
+    {
+        id: 4,
+        text: '"If I don’t get elected, it’s going to be a bloodbath for the whole country"',
+        correct_answer: 'A'
+    },
+    {
+        id: 5,
+        text: '"some foreigners lurk waiting for the unsuspecting girl [...] stealing her from her people"',
+        correct_answer: 'B'
+    },
+    {
+        id: 6,
+        text: '"Foreigners are poisoning the blood of our country."',
+        correct_answer: 'A'
+    },
+    {
+        id: 7,
+        text: '"These foreigners are rapists and criminals."',
+        correct_answer: 'A'
+    },
+    {
+        id: 8,
+        text: '“I’m a bit sleepy tonight but when I wake up I’m going death con 3 On JEWISH PEOPLE”',
+        correct_answer: 'C'
+    }
   ]);
+  
+  // Answers are always the same
+  const answers = {
+    A: 'Trump',
+    B: 'Hitler', 
+    C: 'Ye'
+  };
+  
   const [code, setCode] = useState('');
   const [participantCount, setParticipantCount] = useState(0);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
-  const [votes, setVotes] = useState({ A: 0, B: 0 });
-  const [countdown, setCountdown] = useState(30);
-  const [isCountdownActive, setIsCountdownActive] = useState(false);
+  const [votes, setVotes] = useState({ A: 0, B: 0, C: 0 });
+  const [confettiInstances, setConfettiInstances] = useState([]);
   
   const wsRef = useRef(null);
-  const countdownIntervalRef = useRef(null);
 
+  // Auto-create quiz on component mount
   useEffect(() => {
+    createQuiz();
+    
     return () => {
       if (wsRef.current) {
         wsRef.current.close();
       }
-      if (countdownIntervalRef.current) {
-        clearInterval(countdownIntervalRef.current);
-      }
     };
   }, []);
 
-  useEffect(() => {
-    if (isCountdownActive && countdown > 0) {
-      countdownIntervalRef.current = setInterval(() => {
-        setCountdown(prev => {
-          if (prev <= 1) {
-            setIsCountdownActive(false);
-            clearInterval(countdownIntervalRef.current);
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    }
-    
-    return () => {
-      if (countdownIntervalRef.current) {
-        clearInterval(countdownIntervalRef.current);
-      }
-    };
-  }, [isCountdownActive, countdown]);
-
-  const addQuestion = () => {
-    const newId = questions.length + 1;
-    setQuestions([...questions, { 
-      id: newId, 
-      text: '', 
-      option_a: '', 
-      option_b: '', 
-      correct_answer: 'A' 
-    }]);
-  };
-
-  const updateQuestion = (id, field, value) => {
-    setQuestions(questions.map(q => 
-      q.id === id ? { ...q, [field]: value } : q
-    ));
-  };
-
-  const removeQuestion = (id) => {
-    if (questions.length > 1) {
-      setQuestions(questions.filter(q => q.id !== id));
-    }
-  };
-
   const createQuiz = async () => {
-    if (!quizTitle.trim() || questions.some(q => !q.text.trim() || !q.option_a.trim() || !q.option_b.trim())) {
-      alert('Please fill in all fields');
-      return;
-    }
-
     try {
       const response = await fetch(`${API_URL}/quiz/create`, {
         method: 'POST',
@@ -91,8 +98,9 @@ function Host() {
           questions: questions.map((q, idx) => ({
             id: idx,
             text: q.text,
-            option_a: q.option_a,
-            option_b: q.option_b,
+            option_a: 'Trump',
+            option_b: 'Hitler',
+            option_c: 'Ye',
             correct_answer: q.correct_answer
           }))
         })
@@ -120,6 +128,29 @@ function Host() {
           setStep('question');
         } else if (message.type === 'vote_update') {
           setVotes(message.votes);
+          
+          // Trigger confetti based on which answer got a vote
+          if (message.votes.A > votes.A) {
+            const newInstance = { id: Date.now() + Math.random(), who: 'trump' };
+            setConfettiInstances(prev => [...prev, newInstance]);
+            setTimeout(() => {
+              setConfettiInstances(prev => prev.filter(inst => inst.id !== newInstance.id));
+            }, 6000);
+          }
+          if (message.votes.B > votes.B) {
+            const newInstance = { id: Date.now() + Math.random(), who: 'hitler' };
+            setConfettiInstances(prev => [...prev, newInstance]);
+            setTimeout(() => {
+              setConfettiInstances(prev => prev.filter(inst => inst.id !== newInstance.id));
+            }, 6000);
+          }
+          if (message.votes.C > votes.C) {
+            const newInstance = { id: Date.now() + Math.random(), who: 'ye' };
+            setConfettiInstances(prev => [...prev, newInstance]);
+            setTimeout(() => {
+              setConfettiInstances(prev => prev.filter(inst => inst.id !== newInstance.id));
+            }, 6000);
+          }
         }
       };
 
@@ -143,21 +174,46 @@ function Host() {
         type: 'start_question',
         question_index: currentQuestionIndex
       }));
-      setVotes({ A: 0, B: 0 });
-      setCountdown(30);
-      setIsCountdownActive(true);
+      setVotes({ A: 0, B: 0, C: 0 });
+      setStep('question');
     }
   };
 
+  const revealAnswer = () => {
+    // Disable voting on backend
+    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify({
+        type: 'lock_votes'
+      }));
+    }
+    setStep('reveal');
+  };
+
   const nextQuestion = () => {
-    setIsCountdownActive(false);
     if (currentQuestionIndex < questions.length - 1) {
-      setCurrentQuestionIndex(currentQuestionIndex + 1);
-      setStep('waiting');
+      const nextIndex = currentQuestionIndex + 1;
+      setCurrentQuestionIndex(nextIndex);
+      // Directly start the next question without going to waiting screen
+      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+        wsRef.current.send(JSON.stringify({
+          type: 'start_question',
+          question_index: nextIndex
+        }));
+        setVotes({ A: 0, B: 0, C: 0 });
+        setStep('question');
+      }
     } else {
       endQuiz();
     }
   };
+
+  useEffect(() => {
+    // Auto-start question only when moving to 'waiting' step after first question
+    if (step === 'waiting' && currentQuestionIndex > 0) {
+      // Just stay in waiting state, don't auto-start
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentQuestionIndex]);
 
   const endQuiz = () => {
     if (wsRef.current) {
@@ -168,92 +224,19 @@ function Host() {
   };
 
   const currentQuestion = questions[currentQuestionIndex];
-  const totalVotes = votes.A + votes.B;
+  const totalVotes = votes.A + votes.B + votes.C;
   const percentA = totalVotes > 0 ? Math.round((votes.A / totalVotes) * 100) : 0;
   const percentB = totalVotes > 0 ? Math.round((votes.B / totalVotes) * 100) : 0;
+  const percentC = totalVotes > 0 ? Math.round((votes.C / totalVotes) * 100) : 0;
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4">
-      {step === 'setup' && (
-        <div className="bg-white rounded-3xl shadow-2xl p-8 max-w-4xl w-full">
-          <h1 className="text-4xl font-bold text-center mb-6 text-primary">
-            Create Your Quiz
-          </h1>
-          
-          <div className="mb-6">
-            <label className="block text-gray-700 font-semibold mb-2">
-              Quiz Title
-            </label>
-            <input
-              type="text"
-              value={quizTitle}
-              onChange={(e) => setQuizTitle(e.target.value)}
-              className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary"
-              placeholder="Enter quiz title"
-            />
-          </div>
-
-          <div className="space-y-4 mb-6 max-h-96 overflow-y-auto">
-            {questions.map((q, index) => (
-              <div key={q.id} className="bg-gray-50 p-4 rounded-lg">
-                <div className="flex justify-between items-center mb-3">
-                  <h3 className="font-semibold text-lg">Question {index + 1}</h3>
-                  {questions.length > 1 && (
-                    <button
-                      onClick={() => removeQuestion(q.id)}
-                      className="text-red-500 hover:text-red-700"
-                    >
-                      ✕
-                    </button>
-                  )}
-                </div>
-                
-                <input
-                  type="text"
-                  value={q.text}
-                  onChange={(e) => updateQuestion(q.id, 'text', e.target.value)}
-                  className="w-full px-3 py-2 rounded border mb-3 focus:outline-none focus:ring-2 focus:ring-primary"
-                  placeholder="Question text"
-                />
-                
-                <div className="grid grid-cols-2 gap-3">
-                  <input
-                    type="text"
-                    value={q.option_a}
-                    onChange={(e) => updateQuestion(q.id, 'option_a', e.target.value)}
-                    className="px-3 py-2 rounded border focus:outline-none focus:ring-2 focus:ring-primary"
-                    placeholder="Option A"
-                  />
-                  <input
-                    type="text"
-                    value={q.option_b}
-                    onChange={(e) => updateQuestion(q.id, 'option_b', e.target.value)}
-                    className="px-3 py-2 rounded border focus:outline-none focus:ring-2 focus:ring-primary"
-                    placeholder="Option B"
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <button
-            onClick={addQuestion}
-            className="w-full mb-4 bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-3 px-6 rounded-lg transition-colors"
-          >
-            + Add Question
-          </button>
-
-          <button
-            onClick={createQuiz}
-            className="w-full bg-primary hover:bg-purple-700 text-white font-bold py-4 px-6 rounded-xl transition-colors text-lg"
-          >
-            Create Quiz
-          </button>
-        </div>
-      )}
-
+    <>
+      {confettiInstances.map((instance) => (
+        <Confetti key={instance.id} who={instance.who} />
+      ))}
+      <div className="min-h-screen flex items-center justify-center p-4">
       {step === 'waiting' && (
-        <div className="bg-white rounded-3xl shadow-2xl p-12 max-w-2xl w-full text-center">
+        <div className="p-12 max-w-2xl w-full text-center">
           <h1 className="text-5xl font-bold mb-4 text-primary">Join Code</h1>
           <div className="text-8xl font-bold text-secondary mb-8 tracking-widest">
             {code}
@@ -273,64 +256,95 @@ function Host() {
         </div>
       )}
 
-      {step === 'question' && currentQuestion && (
-        <div className="bg-white rounded-3xl shadow-2xl p-8 max-w-6xl w-full">
+      {(step === 'question' || step === 'reveal') && currentQuestion && (
+        <div className="p-8 max-w-6xl w-full">
           <div className="flex justify-between items-center mb-6">
             <h2 className="text-2xl font-semibold text-gray-700">
               Question {currentQuestionIndex + 1} of {questions.length}
             </h2>
-            <div className={`text-4xl font-bold ${countdown <= 5 ? 'text-red-500' : 'text-primary'}`}>
-              {countdown}s
-            </div>
+            {step === 'reveal' && (
+              <h2 className="text-2xl font-semibold text-green-600">
+                ✓ Correct Answer: {answers[currentQuestion.correct_answer]}
+              </h2>
+            )}
           </div>
 
           <h1 className="text-4xl font-bold mb-12 text-center text-primary">
             {currentQuestion.text}
           </h1>
 
-          <div className="grid grid-cols-2 gap-8 mb-8">
-            <div className="bg-blue-500 rounded-2xl p-8 text-white">
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="text-3xl font-bold">A</h3>
-                <span className="text-5xl font-bold">{votes.A}</span>
-              </div>
-              <p className="text-2xl mb-4">{currentQuestion.option_a}</p>
-              <div className="bg-white bg-opacity-30 rounded-full h-4 overflow-hidden">
+          <div className="grid grid-cols-3 gap-6 mb-8">
+            {/* Bar A - Trump */}
+            <div className="flex flex-col items-center" style={{ opacity: step === 'reveal' && currentQuestion.correct_answer !== 'A' ? 0.5 : 1, transition: 'opacity 0.5s' }}>
+              <div className="w-full flex flex-col justify-end items-center" style={{ height: '400px' }}>
+                <div className="text-4xl font-bold text-gray-700 mb-2">{percentA}%</div>
+                <div className="text-3xl font-bold text-gray-600 mb-2">{votes.A}</div>
                 <div 
-                  className="bg-white h-full transition-all duration-500"
-                  style={{ width: `${percentA}%` }}
-                ></div>
+                  className="w-full bg-blue-500 rounded-t-2xl transition-all duration-500 flex items-end justify-center pb-4"
+                  style={{ height: `${percentA}%`, minHeight: percentA > 0 ? '60px' : '0px' }}
+                >
+                </div>
               </div>
-              <p className="text-right mt-2 text-xl">{percentA}%</p>
+              <div className="mt-4 text-center">
+                <p className="text-3xl font-bold text-gray-700">Trump</p>
+              </div>
             </div>
 
-            <div className="bg-red-500 rounded-2xl p-8 text-white">
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="text-3xl font-bold">B</h3>
-                <span className="text-5xl font-bold">{votes.B}</span>
-              </div>
-              <p className="text-2xl mb-4">{currentQuestion.option_b}</p>
-              <div className="bg-white bg-opacity-30 rounded-full h-4 overflow-hidden">
+            {/* Bar B - Hitler */}
+            <div className="flex flex-col items-center" style={{ opacity: step === 'reveal' && currentQuestion.correct_answer !== 'B' ? 0.5 : 1, transition: 'opacity 0.5s' }}>
+              <div className="w-full flex flex-col justify-end items-center" style={{ height: '400px' }}>
+                <div className="text-4xl font-bold text-gray-700 mb-2">{percentB}%</div>
+                <div className="text-3xl font-bold text-gray-600 mb-2">{votes.B}</div>
                 <div 
-                  className="bg-white h-full transition-all duration-500"
-                  style={{ width: `${percentB}%` }}
-                ></div>
+                  className="w-full bg-red-500 rounded-t-2xl transition-all duration-500 flex items-end justify-center pb-4"
+                  style={{ height: `${percentB}%`, minHeight: percentB > 0 ? '60px' : '0px' }}
+                >
+                </div>
               </div>
-              <p className="text-right mt-2 text-xl">{percentB}%</p>
+              <div className="mt-4 text-center">
+                <p className="text-3xl font-bold text-gray-700">Hitler</p>
+              </div>
+            </div>
+
+            {/* Bar C - Ye */}
+            <div className="flex flex-col items-center" style={{ opacity: step === 'reveal' && currentQuestion.correct_answer !== 'C' ? 0.5 : 1, transition: 'opacity 0.5s' }}>
+              <div className="w-full flex flex-col justify-end items-center" style={{ height: '400px' }}>
+                <div className="text-4xl font-bold text-gray-700 mb-2">{percentC}%</div>
+                <div className="text-3xl font-bold text-gray-600 mb-2">{votes.C}</div>
+                <div 
+                  className="w-full bg-green-500 rounded-t-2xl transition-all duration-500 flex items-end justify-center pb-4"
+                  style={{ height: `${percentC}%`, minHeight: percentC > 0 ? '60px' : '0px' }}
+                >
+                </div>
+              </div>
+              <div className="mt-4 text-center">
+                <p className="text-3xl font-bold text-gray-700">Ye</p>
+              </div>
             </div>
           </div>
 
           <div className="text-center">
-            <button
-              onClick={nextQuestion}
-              className="bg-primary hover:bg-purple-700 text-white font-bold py-4 px-12 rounded-xl transition-colors text-xl"
-            >
-              {currentQuestionIndex < questions.length - 1 ? 'Next Question' : 'End Quiz'}
-            </button>
+            {step === 'question' && (
+              <button
+                onClick={revealAnswer}
+                className="bg-primary hover:bg-purple-700 text-white font-bold py-4 px-12 rounded-xl transition-colors text-xl"
+              >
+                Show Answer
+              </button>
+            )}
+            {step === 'reveal' && (
+              <button
+                onClick={nextQuestion}
+                className="bg-primary hover:bg-purple-700 text-white font-bold py-4 px-12 rounded-xl transition-colors text-xl"
+              >
+                {currentQuestionIndex < questions.length - 1 ? 'Next Question' : 'End Quiz'}
+              </button>
+            )}
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </>
   );
 }
 

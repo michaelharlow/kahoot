@@ -2,16 +2,71 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer utilities {
+    @keyframes fall {
+        0% {
+            transform: translateY(-100px) rotate(0deg) scale(1);
+        }
+
+        100% {
+            transform: translateY(100vh) rotate(720deg) scale(0);
+        }
+    }
+
+    @keyframes spin-slow {
+        from {
+            transform: rotate(0deg);
+        }
+
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    @keyframes bounce-scale {
+
+        0%,
+        100% {
+            transform: scale(1);
+        }
+
+        50% {
+            transform: scale(1.08);
+        }
+    }
+
+    .bounce-slow {
+        animation: bounce-scale 2.4s ease-in-out infinite;
+    }
+
+    .bounce-medium {
+        animation: bounce-scale 2.1s ease-in-out infinite;
+    }
+
+    .bounce-fast {
+        animation: bounce-scale 2.6s ease-in-out infinite;
+    }
+
+
+    .animate-fall {
+        animation: fall linear forwards;
+    }
+
+    .animate-spin-slow {
+        animation: spin-slow 3s linear infinite;
+    }
+}
+
 body {
-  margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
-    sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+        'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+        sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
 }
 
 code {
-  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
-    monospace;
+    font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
+        monospace;
 }

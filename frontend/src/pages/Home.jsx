@@ -1,36 +1,33 @@
 import { useNavigate } from 'react-router-dom';
 
 function Home() {
-  const navigate = useNavigate();
+    const navigate = useNavigate();
 
-  return (
-    <div className="min-h-screen flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl shadow-2xl p-8 max-w-md w-full">
-        <h1 className="text-5xl font-bold text-center mb-4 text-primary">
-          Quiz App
-        </h1>
-        <p className="text-center text-gray-600 mb-8">
-          Create or join an interactive quiz
-        </p>
-        
-        <div className="space-y-4">
-          <button
-            onClick={() => navigate('/host')}
-            className="w-full bg-primary hover:bg-purple-700 text-white font-bold py-4 px-6 rounded-xl transition-colors duration-200 text-lg"
-          >
-            Host a Quiz
-          </button>
-          
-          <button
-            onClick={() => navigate('/join')}
-            className="w-full bg-secondary hover:bg-red-600 text-white font-bold py-4 px-6 rounded-xl transition-colors duration-200 text-lg"
-          >
-            Join a Quiz
-          </button>
+    return (
+        <div className="min-h-screen flex items-center justify-center p-4">
+            <div className="max-w-6xl w-full flex flex-col items-center">
+                <h1 className="text-9xl font-extrabold text-center text-primary">
+                    WHO SAID THAT
+                </h1>
+
+                <div className="flex justify-center mb-8">
+                    {/* each face should animate growing and shrinking */}
+                    <img src="/ye-face.png" alt="Ye" className="h-96 -rotate-[22deg] bounce-slow"/>
+                    <img src="/trump-face.png" alt="Trump" className="h-[28rem] bounce-medium" />
+                    <img src="/hitler-face.png" alt="Hitler" className="h-96 rotate-[22deg] bounce-fast" />
+                </div>
+
+                <div className="space-y-4">
+                    <button
+                        onClick={() => navigate('/host')}
+                        className="w-full max-w-lg bg-secondary hover:bg-red-600 text-white font-bold py-4 px-6 rounded-xl transition-colors duration-200 text-lg"
+                    >
+                        Start the Game 😈
+                    </button>
+                </div>
+            </div>
         </div>
-      </div>
-    </div>
-  );
+    );
 }
 
 export default Home;
